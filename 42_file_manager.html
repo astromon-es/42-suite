@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Renombrador Masivo Pro — Pipeline & Exportación ZIP</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- JSZip para empaquetado local rápido -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#151e32',
+              925: '#0b1120',
+              950: '#070b14',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Scrollbar personalizado elegante para tema oscuro */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1120;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    .drag-over {
+      border-color: #38bdf8 !important;
+      background-color: rgba(56, 189, 248, 0.08) !important;
+    }
+    .row-dragging {
+      opacity: 0.45;
+      background-color: #1e293b;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-200 font-sans antialiased min-h-screen flex flex-col selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Barra de navegación superior -->
+  <header class="border-b border-slate-800/80 bg-slate-925/90 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-cyan-500 to-emerald-500 p-[1px] shadow-lg shadow-indigo-500/20">
+          <div class="w-full h-full bg-slate-950 rounded-[11px] flex items-center justify-center">
+            <i data-lucide="folder-sync" class="w-5 h-5 text-cyan-400"></i>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Renombrador Masivo <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-cyan-400">Pro</span></h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              100% Local · Privado
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">Pipeline secuencial de reglas en tiempo real y descarga directa en ZIP</p>
+        </div>
+      </div>
+
+      <!-- Presets rápidos -->
+      <div class="flex items-center gap-2 overflow-x-auto py-1">
+        <span class="text-xs text-slate-500 hidden lg:inline mr-1">Plantillas rápidas:</span>
+        <button onclick="applyPreset('web-slug')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/70 transition flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="globe" class="w-3.5 h-3.5 text-cyan-400"></i> Limpieza Web (Slug)
+        </button>
+        <button onclick="applyPreset('sequence')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/70 transition flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="hash" class="w-3.5 h-3.5 text-indigo-400"></i> Secuencia Numérica
+        </button>
+        <button onclick="applyPreset('date-prefix')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/70 transition flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="calendar" class="w-3.5 h-3.5 text-emerald-400"></i> Fecha + Original
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido principal: Layout de 2 columnas en desktop -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- PANEL IZQUIERDO: Carga de archivos y Constructor de Reglas (5 columnas) -->
+    <div class="lg:col-span-5 flex flex-col gap-6">
+
+      <!-- 1. Zona de Carga de Archivos -->
+      <section class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-indigo-500/15 text-indigo-400 flex items-center justify-center text-xs font-bold border border-indigo-500/20">1</span>
+            Archivos de Entrada
+          </h2>
+          <div class="flex items-center gap-2">
+            <button id="btnAddMore" onclick="document.getElementById('fileInput').click()" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 transition flex items-center gap-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Añadir
+            </button>
+            <button id="btnClearFiles" onclick="clearAllFiles()" class="hidden px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition flex items-center gap-1">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Vaciar
+            </button>
+          </div>
+        </div>
+
+        <input type="file" id="fileInput" multiple class="hidden" onchange="handleFileSelect(event)" />
+
+        <!-- Dropzone -->
+        <div id="dropZone" onclick="document.getElementById('fileInput').click()" class="group cursor-pointer border-2 border-dashed border-slate-700/80 hover:border-indigo-500/70 bg-slate-950/60 hover:bg-slate-900/80 rounded-xl p-6 text-center transition-all duration-200">
+          <div class="w-12 h-12 rounded-2xl bg-slate-800/90 group-hover:bg-indigo-500/20 border border-slate-700 group-hover:border-indigo-500/40 mx-auto flex items-center justify-center mb-3 transition">
+            <i data-lucide="upload-cloud" class="w-6 h-6 text-slate-400 group-hover:text-indigo-400 transition"></i>
+          </div>
+          <p class="text-sm font-medium text-slate-200 group-hover:text-white">
+            Arrastra tus archivos aquí o <span class="text-indigo-400 underline decoration-indigo-400/40 underline-offset-4">explora en tu equipo</span>
+          </p>
+          <p class="text-xs text-slate-500 mt-1">Soporta cualquier formato y cantidad · Procesamiento instantáneo en memoria</p>
+        </div>
+
+        <!-- Estadísticas rápidas de archivos -->
+        <div id="fileStatsBar" class="hidden mt-3 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+          <div class="flex items-center gap-3">
+            <span class="flex items-center gap-1.5 text-slate-300 font-medium">
+              <i data-lucide="files" class="w-3.5 h-3.5 text-cyan-400"></i>
+              <span id="statFileCount">0</span> archivos
+            </span>
+            <span class="text-slate-600">•</span>
+            <span class="flex items-center gap-1.5">
+              <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-slate-400"></i>
+              <span id="statTotalSize">0 KB</span>
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="sortFilesByName()" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition flex items-center gap-1" title="Ordenar alfabéticamente">
+              <i data-lucide="arrow-down-a-z" class="w-3.5 h-3.5"></i> Ordenar A-Z
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Constructor Dinámico de Reglas (Pipeline) -->
+      <section class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl flex-1 flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-cyan-500/15 text-cyan-400 flex items-center justify-center text-xs font-bold border border-cyan-500/20">2</span>
+            Pipeline de Reglas
+            <span id="activeRulesBadge" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-800 text-slate-300 border border-slate-700">0 activas</span>
+          </h2>
+          <button onclick="clearAllRules()" class="text-xs text-slate-400 hover:text-rose-400 transition flex items-center gap-1">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reiniciar reglas
+          </button>
+        </div>
+
+        <!-- Selector para añadir nueva regla -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-4">
+          <button onclick="addRule('replace')" class="p-2 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-indigo-500/40 text-left transition group">
+            <div class="flex items-center gap-1.5 text-xs font-medium text-slate-200 group-hover:text-indigo-300">
+              <i data-lucide="replace" class="w-3.5 h-3.5 text-indigo-400 shrink-0"></i>
+              <span class="truncate">Reemplazar</span>
+            </div>
+          </button>
+          <button onclick="addRule('affix')" class="p-2 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-cyan-500/40 text-left transition group">
+            <div class="flex items-center gap-1.5 text-xs font-medium text-slate-200 group-hover:text-cyan-300">
+              <i data-lucide="text-cursor-input" class="w-3.5 h-3.5 text-cyan-400 shrink-0"></i>
+              <span class="truncate">Prefijo/Sufijo</span>
+            </div>
+          </button>
+          <button onclick="addRule('sequence')" class="p-2 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/40 text-left transition group">
+            <div class="flex items-center gap-1.5 text-xs font-medium text-slate-200 group-hover:text-emerald-300">
+              <i data-lucide="list-ordered" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i>
+              <span class="truncate">Numeración</span>
+            </div>
+          </button>
+          <button onclick="addRule('case')" class="p-2 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-amber-500/40 text-left transition group">
+            <div class="flex items-center gap-1.5 text-xs font-medium text-slate-200 group-hover:text-amber-300">
+              <i data-lucide="case-sensitive" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i>
+              <span class="truncate">Mayús/Minús</span>
+            </div>
+          </button>
+          <button onclick="addRule('clean')" class="p-2 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-rose-500/40 text-left transition group">
+            <div class="flex items-center gap-1.5 text-xs font-medium text-slate-200 group-hover:text-rose-300">
+              <i data-lucide="scissors" class="w-3.5 h-3.5 text-rose-400 shrink-0"></i>
+              <span class="truncate">Recortar/Limpiar</span>
+            </div>
+          </button>
+          <button onclick="addRule('date')" class="p-2 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-purple-500/40 text-left transition group">
+            <div class="flex items-center gap-1.5 text-xs font-medium text-slate-200 group-hover:text-purple-300">
+              <i data-lucide="calendar-clock" class="w-3.5 h-3.5 text-purple-400 shrink-0"></i>
+              <span class="truncate">Insertar Fecha</span>
+            </div>
+          </button>
+          <button onclick="addRule('extension')" class="p-2 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-teal-500/40 text-left transition group col-span-2">
+            <div class="flex items-center gap-1.5 text-xs font-medium text-slate-200 group-hover:text-teal-300">
+              <i data-lucide="file-type" class="w-3.5 h-3.5 text-teal-400 shrink-0"></i>
+              <span class="truncate">Cambiar / Normalizar Extensión</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- Lista de Reglas Activas en el Pipeline -->
+        <div id="rulesContainer" class="space-y-3 overflow-y-auto max-h-[520px] pr-1">
+          <!-- Se renderiza dinámicamente -->
+        </div>
+
+        <!-- Estado vacío de reglas -->
+        <div id="emptyRulesState" class="border border-dashed border-slate-800 rounded-xl p-6 text-center my-auto">
+          <i data-lucide="layers" class="w-8 h-8 text-slate-600 mx-auto mb-2"></i>
+          <p class="text-xs font-medium text-slate-400">No hay reglas configuradas en el pipeline</p>
+          <p class="text-[11px] text-slate-500 mt-1">Selecciona cualquier tipo de regla arriba para comenzar a transformar los nombres secuencialmente.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- PANEL DERECHO: Vista Previa en Tiempo Real y Exportación ZIP (7 columnas) -->
+    <div class="lg:col-span-7 flex flex-col gap-6">
+      <section class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl flex-1 flex flex-col min-h-[540px]">
+
+        <!-- Cabecera de Vista Previa -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
+          <div>
+            <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center text-xs font-bold border border-emerald-500/20">3</span>
+              Vista Previa en Tiempo Real
+              <span id="changedCountBadge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                0 modificados
+              </span>
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">Arrastra las filas para reordenar la secuencia antes de exportar</p>
+          </div>
+
+          <!-- Control de Colisiones / Duplicados -->
+          <div class="flex items-center gap-2">
+            <label class="inline-flex items-center gap-2 cursor-pointer bg-slate-950/80 border border-slate-800 px-3 py-1.5 rounded-xl text-xs text-slate-300 hover:border-slate-700 transition" title="Si dos archivos resultan con el mismo nombre, añade _1, _2 automáticamente">
+              <input type="checkbox" id="autoResolveDuplicates" checked onchange="renderPreview()" class="rounded border-slate-700 bg-slate-900 text-indigo-500 focus:ring-indigo-500/30" />
+              <span>Auto-resolver duplicados</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Banner de Alerta de Duplicados (si auto-resolver está desactivado y hay colisiones) -->
+        <div id="duplicateWarningBanner" class="hidden mt-3 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 text-xs text-rose-300">
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-400 shrink-0"></i>
+            <span>Se detectaron <strong id="duplicateCountText">0</strong> nombres duplicados. Activa "Auto-resolver duplicados" o ajusta tus reglas para evitar sobrescrituras en el ZIP.</span>
+          </div>
+        </div>
+
+        <!-- Tabla Comparativa -->
+        <div class="flex-1 overflow-x-auto overflow-y-auto mt-3 rounded-xl border border-slate-800/90 bg-slate-950/50">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 bg-slate-900/90 text-[11px] font-semibold uppercase tracking-wider text-slate-400 sticky top-0 z-10">
+                <th class="py-2.5 px-3 w-14 text-center">#</th>
+                <th class="py-2.5 px-3">Nombre Original</th>
+                <th class="py-2.5 px-2 w-8 text-center"></th>
+                <th class="py-2.5 px-3">Nuevo Nombre</th>
+                <th class="py-2.5 px-3 w-24 text-right hidden sm:table-cell">Tamaño</th>
+                <th class="py-2.5 px-3 w-20 text-center">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="previewTableBody" class="divide-y divide-slate-800/60 text-xs">
+              <!-- Filas generadas por JS -->
+            </tbody>
+          </table>
+
+          <!-- Estado vacío de archivos -->
+          <div id="emptyFilesTableState" class="py-20 px-4 text-center">
+            <div class="w-14 h-14 rounded-2xl bg-slate-900 border border-slate-800 mx-auto flex items-center justify-center mb-3">
+              <i data-lucide="file-search" class="w-7 h-7 text-slate-600"></i>
+            </div>
+            <p class="text-sm font-medium text-slate-300">Ningún archivo cargado todavía</p>
+            <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">Sube o arrastra tus documentos, imágenes o cualquier archivo en el panel izquierdo para ver la vista previa en vivo.</p>
+          </div>
+        </div>
+
+        <!-- Barra Inferior de Exportación ZIP -->
+        <div class="mt-4 pt-4 border-t border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-2 flex-1">
+            <div class="relative flex-1 max-w-xs">
+              <i data-lucide="archive" class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="zipFileName" value="archivos_renombrados" placeholder="Nombre del archivo ZIP"
+                class="w-full pl-9 pr-12 py-2 bg-slate-950 border border-slate-700/80 focus:border-indigo-500 rounded-xl text-xs font-mono text-white placeholder-slate-500 focus:outline-none transition" />
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-slate-500">.zip</span>
+            </div>
+          </div>
+
+          <button id="btnDownloadZip" onclick="generateAndDownloadZip()" disabled
+            class="px-5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm bg-gradient-to-r from-indigo-600 via-indigo-500 to-cyan-500 hover:from-indigo-500 hover:to-cyan-400 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white shadow-lg shadow-indigo-500/20 disabled:shadow-none transition-all flex items-center justify-center gap-2 cursor-pointer">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span id="btnDownloadText">Descargar ZIP Renombrado</span>
+          </button>
+        </div>
+
+        <!-- Barra de progreso de compresión ZIP -->
+        <div id="zipProgressContainer" class="hidden mt-3">
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span id="zipProgressStatus" class="text-cyan-400 font-medium">Empaquetando archivos...</span>
+            <span id="zipProgressPercent" class="font-mono text-slate-400">0%</span>
+          </div>
+          <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+            <div id="zipProgressBar" class="h-full bg-gradient-to-r from-indigo-500 via-cyan-400 to-emerald-400 transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Notificación Toast Flotante -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // ESTADO GLOBAL DE LA APLICACIÓN
+    // =========================================================================
+    let filesList = []; // { id, file, originalName, size, lastModified }
+    let rulesList = []; // { id, type, enabled, config }
+    let draggedFileIndex = null;
+
+    // Inicializar iconos de Lucide al cargar
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      setupDragAndDropZone();
+      // Añadir una regla inicial de ejemplo para orientar al usuario
+      addRule('replace', { find: ' ', replace: '_', isRegex: false, caseSensitive: false, replaceAll: true }, false);
+      renderAll();
+    });
+
+    // =========================================================================
+    // UTILIDADES DE NOTIFICACIÓN (TOASTS) Y FORMATO
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-slate-900 border-emerald-500/40 text-emerald-300',
+        error: 'bg-slate-900 border-rose-500/40 text-rose-300',
+        info: 'bg-slate-900 border-indigo-500/40 text-indigo-300',
+      };
+      const icons = {
+        success: 'check-circle-2',
+        error: 'alert-circle',
+        info: 'info',
+      };
+
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-2xl text-xs font-medium transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<i data-lucide="${icons[type] || icons.info}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+      if (window.lucide) lucide.createIcons();
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function formatBytes(bytes) {
+      if (bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
+    function generateId() {
+      return Math.random().toString(36).substring(2, 10);
+    }
+
+    // Separar nombre base y extensión (manejando archivos sin extensión o dotfiles)
+    function splitFilename(filename) {
+      const lastDot = filename.lastIndexOf('.');
+      if (lastDot <= 0) {
+        return { base: filename, ext: '' };
+      }
+      return {
+        base: filename.substring(0, lastDot),
+        ext: filename.substring(lastDot + 1)
+      };
+    }
+
+    // =========================================================================
+    // GESTIÓN DE ARCHIVOS (DRAG & DROP, REORDENAMIENTO, ELIMINACIÓN)
+    // =========================================================================
+    function setupDragAndDropZone() {
+      const dropZone = document.getElementById('dropZone');
+
+      ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        });
+      });
+
+      ['dragenter', 'dragover'].forEach(eventName => {
+        dropZone.addEventListener(eventName, () => dropZone.classList.add('drag-over'));
+      });
+
+      ['dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, () => dropZone.classList.remove('drag-over'));
+      });
+
+      dropZone.addEventListener('drop', (e) => {
+        const droppedFiles = e.dataTransfer.files;
+        if (droppedFiles && droppedFiles.length > 0) {
+          addFilesToList(droppedFiles);
+        }
+      });
+    }
+
+    function handleFileSelect(event) {
+      const selectedFiles = event.target.files;
+      if (selectedFiles && selectedFiles.length > 0) {
+        addFilesToList(selectedFiles);
+      }
+      event.target.value = ''; // Permitir volver a seleccionar el mismo archivo
+    }
+
+    function addFilesToList(fileListObj) {
+      const newFiles = Array.from(fileListObj).map(file => ({
+        id: generateId(),
+        file: file,
+        originalName: file.name,
+        size: file.size,
+        lastModified: file.lastModified || Date.now()
+      }));
+
+      filesList = [...filesList, ...newFiles];
+      showToast(`${newFiles.length} archivo(s) añadido(s) correctamente.`, 'success');
+      renderAll();
+    }
+
+    function removeFile(id) {
+      filesList = filesList.filter(item => item.id !== id);
+      renderAll();
+    }
+
+    function clearAllFiles() {
+      filesList = [];
+      renderAll();
+      showToast('Lista de archivos vaciada.', 'info');
+    }
+
+    function sortFilesByName() {
+      filesList.sort((a, b) => a.originalName.localeCompare(b.originalName, undefined, { numeric: true, sensitivity: 'base' }));
+      renderPreview();
+      showToast('Archivos ordenados alfabéticamente (A-Z).', 'info');
+    }
+
+    function moveFile(index, direction) {
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= filesList.length) return;
+      const temp = filesList[index];
+      filesList[index] = filesList[targetIndex];
+      filesList[targetIndex] = temp;
+      renderPreview();
+    }
+
+    // Drag & Drop para reordenar filas en la tabla
+    function handleRowDragStart(e, index) {
+      draggedFileIndex = index;
+      e.currentTarget.classList.add('row-dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    }
+
+    function handleRowDragOver(e) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+    }
+
+    function handleRowDrop(e, targetIndex) {
+      e.preventDefault();
+      if (draggedFileIndex === null || draggedFileIndex === targetIndex) return;
+      const movedItem = filesList.splice(draggedFileIndex, 1)[0];
+      filesList.splice(targetIndex, 0, movedItem);
+      draggedFileIndex = null;
+      renderPreview();
+    }
+
+    function handleRowDragEnd(e) {
+      e.currentTarget.classList.remove('row-dragging');
+      draggedFileIndex = null;
+    }
+
+    // =========================================================================
+    // MOTOR DE REGLAS ENCADENABLES (PIPELINE)
+    // =========================================================================
+    const RULE_METADATA = {
+      replace: {
+        title: 'Buscar y Reemplazar',
+        icon: 'replace',
+        color: 'text-indigo-400',
+        defaultConfig: { find: '', replace: '', isRegex: false, caseSensitive: false, replaceAll: true }
+      },
+      affix: {
+        title: 'Añadir Prefijo / Sufijo',
+        icon: 'text-cursor-input',
+        color: 'text-cyan-400',
+        defaultConfig: { prefix: '', suffix: '' }
+      },
+      sequence: {
+        title: 'Numeración / Secuencia',
+        icon: 'list-ordered',
+        color: 'text-emerald-400',
+        defaultConfig: { start: 1, step: 1, padding: 3, position: 'prefix', separator: '_' }
+      },
+      case: {
+        title: 'Cambiar Mayúsculas / Minúsculas',
+        icon: 'case-sensitive',
+        color: 'text-amber-400',
+        defaultConfig: { mode: 'lower' }
+      },
+      clean: {
+        title: 'Eliminar / Recortar / Limpiar',
+        icon: 'scissors',
+        color: 'text-rose-400',
+        defaultConfig: { action: 'slugify', count: 0 }
+      },
+      date: {
+        title: 'Insertar Fecha / Metadatos',
+        icon: 'calendar-clock',
+        color: 'text-purple-400',
+        defaultConfig: { source: 'today', format: 'YYYY-MM-DD', position: 'prefix', separator: '_' }
+      },
+      extension: {
+        title: 'Cambiar / Normalizar Extensión',
+        icon: 'file-type',
+        color: 'text-teal-400',
+        defaultConfig: { mode: 'lower', newExt: '' }
+      }
+    };
+
+    function addRule(type, customConfig = null, shouldRender = true) {
+      const meta = RULE_METADATA[type];
+      if (!meta) return;
+      const rule = {
+        id: generateId(),
+        type: type,
+        enabled: true,
+        config: customConfig ? { ...meta.defaultConfig, ...customConfig } : { ...meta.defaultConfig }
+      };
+      rulesList.push(rule);
+      if (shouldRender) {
+        renderRules();
+        renderPreview();
+      }
+    }
+
+    function removeRule(id) {
+      rulesList = rulesList.filter(r => r.id !== id);
+      renderRules();
+      renderPreview();
+    }
+
+    function toggleRule(id) {
+      const rule = rulesList.find(r => r.id === id);
+      if (rule) {
+        rule.enabled = !rule.enabled;
+        renderRules();
+        renderPreview();
+      }
+    }
+
+    function moveRule(index, direction) {
+      const target = index + direction;
+      if (target < 0 || target >= rulesList.length) return;
+      const temp = rulesList[index];
+      rulesList[index] = rulesList[target];
+      rulesList[target] = temp;
+      renderRules();
+      renderPreview();
+    }
+
+    function updateRuleConfig(id, key, value) {
+      const rule = rulesList.find(r => r.id === id);
+      if (rule) {
+        rule.config[key] = value;
+        renderPreview();
+      }
+    }
+
+    function clearAllRules() {
+      rulesList = [];
+      renderRules();
+      renderPreview();
+      showToast('Pipeline de reglas reiniciado.', 'info');
+    }
+
+    // Presets rápidos
+    function applyPreset(presetName) {
+      rulesList = [];
+      if (presetName === 'web-slug') {
+        addRule('clean', { action: 'slugify' }, false);
+        addRule('case', { mode: 'lower' }, false);
+        addRule('extension', { mode: 'lower' }, false);
+        showToast('Plantilla "Limpieza Web (Slug)" aplicada.', 'success');
+      } else if (presetName === 'sequence') {
+        addRule('sequence', { start: 1, step: 1, padding: 3, position: 'prefix', separator: '_' }, false);
+        addRule('replace', { find: ' ', replace: '_', isRegex: false, caseSensitive: false, replaceAll: true }, false);
+        showToast('Plantilla "Secuencia Numérica" aplicada.', 'success');
+      } else if (presetName === 'date-prefix') {
+        addRule('date', { source: 'modified', format: 'YYYY-MM-DD', position: 'prefix', separator: '_' }, false);
+        addRule('replace', { find: ' ', replace: '-', isRegex: false, caseSensitive: false, replaceAll: true }, false);
+        showToast('Plantilla "Fecha + Original" aplicada.', 'success');
+      }
+      renderRules();
+      renderPreview();
+    }
+
+    // =========================================================================
+    // LÓGICA DE TRANSFORMACIÓN DE NOMBRES
+    // =========================================================================
+    function formatDateByPattern(timestamp, format) {
+      const d = new Date(timestamp);
+      const YYYY = d.getFullYear();
+      const MM = String(d.getMonth() + 1).padStart(2, '0');
+      const DD = String(d.getDate()).padStart(2, '0');
+      const HH = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+
+      switch (format) {
+        case 'YYYY-MM-DD': return `${YYYY}-${MM}-${DD}`;
+        case 'DD-MM-YYYY': return `${DD}-${MM}-${YYYY}`;
+        case 'YYYYMMDD': return `${YYYY}${MM}${DD}`;
+        case 'YYYY-MM-DD_HH-mm': return `${YYYY}-${MM}-${DD}_${HH}-${mm}`;
+        default: return `${YYYY}-${MM}-${DD}`;
+      }
+    }
+
+    function transformCase(str, mode) {
+      if (!str) return str;
+      switch (mode) {
+        case 'lower':
+          return str.toLowerCase();
+        case 'upper':
+          return str.toUpperCase();
+        case 'title':
+          return str.toLowerCase().replace(/(?:^|\s|[-_])\S/g, match => match.toUpperCase());
+        case 'sentence':
+          return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
+        case 'camel': {
+          const words = str.replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]+/g, ' ').trim().split(/\s+/);
+          return words.map((w, i) => i === 0 ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join('');
+        }
+        case 'snake':
+          return str.trim().replace(/[\s\-]+/g, '_').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+        case 'kebab':
+          return str.trim().replace(/[\s_]+/g, '-').replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+        default:
+          return str;
+      }
+    }
+
+    function applySingleRule(base, ext, rule, fileItem, index) {
+      const cfg = rule.config;
+
+      switch (rule.type) {
+        case 'replace': {
+          if (!cfg.find) break;
+          try {
+            if (cfg.isRegex) {
+              const flags = (cfg.replaceAll ? 'g' : '') + (cfg.caseSensitive ? '' : 'i');
+              const regex = new RegExp(cfg.find, flags);
+              base = base.replace(regex, cfg.replace || '');
+            } else {
+              if (cfg.replaceAll) {
+                const escaped = cfg.find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const flags = 'g' + (cfg.caseSensitive ? '' : 'i');
+                base = base.replace(new RegExp(escaped, flags), cfg.replace || '');
+              } else {
+                const escaped = cfg.find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const flags = cfg.caseSensitive ? '' : 'i';
+                base = base.replace(new RegExp(escaped, flags), cfg.replace || '');
+              }
+            }
+          } catch (e) {
+            // Regex inválida mientras se escribe: ignorar silenciosamente hasta que sea válida
+          }
+          break;
+        }
+
+        case 'affix': {
+          if (cfg.prefix) base = cfg.prefix + base;
+          if (cfg.suffix) base = base + cfg.suffix;
+          break;
+        }
+
+        case 'sequence': {
+          const start = parseInt(cfg.start, 10) || 0;
+          const step = parseInt(cfg.step, 10) || 1;
+          const pad = Math.max(1, Math.min(10, parseInt(cfg.padding, 10) || 1));
+          const numVal = start + (index * step);
+          const formattedNum = String(numVal).padStart(pad, '0');
+          const sep = cfg.separator !== undefined ? cfg.separator : '_';
+
+          if (cfg.position === 'prefix') {
+            base = `${formattedNum}${sep}${base}`;
+          } else if (cfg.position === 'suffix') {
+            base = `${base}${sep}${formattedNum}`;
+          } else if (cfg.position === 'replace_all') {
+            base = formattedNum;
+          }
+          break;
+        }
+
+        case 'case': {
+          base = transformCase(base, cfg.mode);
+          break;
+        }
+
+        case 'clean': {
+          const count = Math.max(0, parseInt(cfg.count, 10) || 0);
+          if (cfg.action === 'trim_start' && count > 0) {
+            base = base.slice(count);
+          } else if (cfg.action === 'trim_end' && count > 0) {
+            base = count >= base.length ? '' : base.slice(0, -count);
+          } else if (cfg.action === 'remove_accents') {
+            base = base.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          } else if (cfg.action === 'slugify') {
+            base = base
+              .normalize('NFD')
+              .replace(/[\u0300-\u036f]/g, '')
+              .replace(/[^a-zA-Z0-9\s-_]/g, '')
+              .trim()
+              .replace(/[\s_]+/g, '-')
+              .replace(/-+/g, '-');
+          } else if (cfg.action === 'clean_spaces') {
+            base = base.trim().replace(/\s+/g, ' ');
+          }
+          break;
+        }
+
+        case 'date': {
+          const timestamp = cfg.source === 'modified' ? fileItem.lastModified : Date.now();
+          const dateStr = formatDateByPattern(timestamp, cfg.format);
+          const sep = cfg.separator !== undefined ? cfg.separator : '_';
+          if (cfg.position === 'prefix') {
+            base = `${dateStr}${sep}${base}`;
+          } else {
+            base = `${base}${sep}${dateStr}`;
+          }
+          break;
+        }
+
+        case 'extension': {
+          if (cfg.mode === 'lower') {
+            ext = ext.toLowerCase();
+          } else if (cfg.mode === 'upper') {
+            ext = ext.toUpperCase();
+          } else if (cfg.mode === 'custom' && cfg.newExt !== undefined) {
+            ext = cfg.newExt.replace(/^\.+/, '').trim();
+          }
+          break;
+        }
+      }
+
+      return { base, ext };
+    }
+
+    function computeRenamedFiles() {
+      const autoResolve = document.getElementById('autoResolveDuplicates')?.checked ?? true;
+      const usedNames = new Map();
+
+      // Primera pasada: aplicar todas las reglas activas
+      const preliminary = filesList.map((item, idx) => {
+        let { base, ext } = splitFilename(item.originalName);
+
+        for (const rule of rulesList) {
+          if (!rule.enabled) continue;
+          const res = applySingleRule(base, ext, rule, item, idx);
+          base = res.base;
+          ext = res.ext;
+        }
+
+        // Evitar nombre base completamente vacío
+        if (!base) base = 'archivo_sin_nombre';
+        // Limpiar caracteres prohibidos en sistemas de archivos
+        base = base.replace(/[\\/:*?"<>|]/g, '_');
+
+        const rawNewName = ext ? `${base}.${ext}` : base;
+        return {
+          ...item,
+          base,
+          ext,
+          rawNewName,
+          finalName: rawNewName,
+          isDuplicate: false
+        };
+      });
+
+      // Segunda pasada: detección y resolución opcional de duplicados
+      const nameCounts = {};
+      preliminary.forEach(item => {
+        const key = item.rawNewName.toLowerCase();
+        nameCounts[key] = (nameCounts[key] || 0) + 1;
+      });
+
+      let duplicateCollisions = 0;
+
+      preliminary.forEach(item => {
+        const key = item.rawNewName.toLowerCase();
+        if (nameCounts[key] > 1) {
+          if (autoResolve) {
+            let candidate = item.rawNewName;
+            let counter = 1;
+            while (usedNames.has(candidate.toLowerCase())) {
+              candidate = item.ext ? `${item.base}_${counter}.${item.ext}` : `${item.base}_${counter}`;
+              counter++;
+            }
+            item.finalName = candidate;
+            usedNames.set(candidate.toLowerCase(), true);
+          } else {
+            item.isDuplicate = true;
+            duplicateCollisions++;
+            usedNames.set(key, true);
+          }
+        } else {
+          usedNames.set(key, true);
+        }
+      });
+
+      return { items: preliminary, duplicateCollisions };
+    }
+
+    // =========================================================================
+    // RENDERIZADO DE INTERFAZ (REGLAS Y TABLA DE VISTA PREVIA)
+    // =========================================================================
+    function renderAll() {
+      renderRules();
+      renderPreview();
+    }
+
+    function renderRules() {
+      const container = document.getElementById('rulesContainer');
+      const emptyState = document.getElementById('emptyRulesState');
+      const badge = document.getElementById('activeRulesBadge');
+
+      const activeCount = rulesList.filter(r => r.enabled).length;
+      badge.textContent = `${activeCount} activa${activeCount === 1 ? '' : 's'}`;
+
+      if (rulesList.length === 0) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      container.innerHTML = rulesList.map((rule, idx) => {
+        const meta = RULE_METADATA[rule.type];
+        const disabledClass = rule.enabled ? 'border-slate-700/80 bg-slate-950/80' : 'border-slate-800/60 bg-slate-950/30 opacity-60';
+
+        return `
+          <div class="rounded-xl border ${disabledClass} p-3 transition-all">
+            <!-- Cabecera de la tarjeta de regla -->
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-[11px] font-mono font-semibold text-slate-500 w-4">${idx + 1}.</span>
+                <i data-lucide="${meta.icon}" class="w-4 h-4 ${meta.color} shrink-0"></i>
+                <span class="text-xs font-semibold text-slate-200 truncate">${meta.title}</span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="moveRule(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-1 rounded hover:bg-slate-800 text-slate-400 disabled:opacity-30" title="Subir regla">
+                  <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+                </button>
+                <button onclick="moveRule(${idx}, 1)" ${idx === rulesList.length - 1 ? 'disabled' : ''} class="p-1 rounded hover:bg-slate-800 text-slate-400 disabled:opacity-30" title="Bajar regla">
+                  <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+                </button>
+                <button onclick="toggleRule('${rule.id}')" class="p-1 rounded hover:bg-slate-800 ${rule.enabled ? 'text-emerald-400' : 'text-slate-500'}" title="${rule.enabled ? 'Desactivar regla' : 'Activar regla'}">
+                  <i data-lucide="${rule.enabled ? 'eye' : 'eye-off'}" class="w-3.5 h-3.5"></i>
+                </button>
+                <button onclick="removeRule('${rule.id}')" class="p-1 rounded hover:bg-rose-500/20 text-slate-400 hover:text-rose-400" title="Eliminar regla">
+                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Controles específicos según el tipo de regla -->
+            <div class="text-xs space-y-2">
+              ${renderRuleControls(rule)}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderRuleControls(rule) {
+      const cfg = rule.config;
+      const inputClass = "w-full bg-slate-900 border border-slate-700/80 focus:border-indigo-500 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white placeholder-slate-500 focus:outline-none";
+      const selectClass = "w-full bg-slate-900 border border-slate-700/80 focus:border-indigo-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none";
+
+      switch (rule.type) {
+        case 'replace':
+          return `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Buscar</label>
+                <input type="text" value="${escapeHtml(cfg.find)}" oninput="updateRuleConfig('${rule.id}', 'find', this.value)" placeholder="Texto o patrón..." class="${inputClass}" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Reemplazar por</label>
+                <input type="text" value="${escapeHtml(cfg.replace)}" oninput="updateRuleConfig('${rule.id}', 'replace', this.value)" placeholder="Nuevo texto..." class="${inputClass}" />
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-slate-400">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer hover:text-slate-200">
+                <input type="checkbox" ${cfg.isRegex ? 'checked' : ''} onchange="updateRuleConfig('${rule.id}', 'isRegex', this.checked)" class="rounded border-slate-700 bg-slate-900 text-indigo-500" />
+                <span>Regex</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer hover:text-slate-200">
+                <input type="checkbox" ${cfg.caseSensitive ? 'checked' : ''} onchange="updateRuleConfig('${rule.id}', 'caseSensitive', this.checked)" class="rounded border-slate-700 bg-slate-900 text-indigo-500" />
+                <span>Mayús/Minús</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer hover:text-slate-200">
+                <input type="checkbox" ${cfg.replaceAll ? 'checked' : ''} onchange="updateRuleConfig('${rule.id}', 'replaceAll', this.checked)" class="rounded border-slate-700 bg-slate-900 text-indigo-500" />
+                <span>Todas las ocurrencias</span>
+              </label>
+            </div>
+          `;
+
+        case 'affix':
+          return `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Prefijo (al inicio)</label>
+                <input type="text" value="${escapeHtml(cfg.prefix)}" oninput="updateRuleConfig('${rule.id}', 'prefix', this.value)" placeholder="ej. PROY_" class="${inputClass}" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Sufijo (antes de extensión)</label>
+                <input type="text" value="${escapeHtml(cfg.suffix)}" oninput="updateRuleConfig('${rule.id}', 'suffix', this.value)" placeholder="ej. _v2" class="${inputClass}" />
+              </div>
+            </div>
+          `;
+
+        case 'sequence':
+          return `
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Inicio</label>
+                <input type="number" value="${cfg.start}" oninput="updateRuleConfig('${rule.id}', 'start', this.value)" class="${inputClass}" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Incremento</label>
+                <input type="number" value="${cfg.step}" oninput="updateRuleConfig('${rule.id}', 'step', this.value)" class="${inputClass}" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Dígitos (Ceros)</label>
+                <input type="number" min="1" max="10" value="${cfg.padding}" oninput="updateRuleConfig('${rule.id}', 'padding', this.value)" class="${inputClass}" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Posición</label>
+                <select onchange="updateRuleConfig('${rule.id}', 'position', this.value)" class="${selectClass}">
+                  <option value="prefix" ${cfg.position === 'prefix' ? 'selected' : ''}>Al inicio (001_nombre)</option>
+                  <option value="suffix" ${cfg.position === 'suffix' ? 'selected' : ''}>Al final (nombre_001)</option>
+                  <option value="replace_all" ${cfg.position === 'replace_all' ? 'selected' : ''}>Reemplazar todo el nombre</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Separador</label>
+                <input type="text" value="${escapeHtml(cfg.separator)}" oninput="updateRuleConfig('${rule.id}', 'separator', this.value)" placeholder="_ o -" class="${inputClass}" />
+              </div>
+            </div>
+          `;
+
+        case 'case':
+          return `
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Transformación de texto</label>
+              <select onchange="updateRuleConfig('${rule.id}', 'mode', this.value)" class="${selectClass}">
+                <option value="lower" ${cfg.mode === 'lower' ? 'selected' : ''}>todo en minúsculas (archivo_ejemplo)</option>
+                <option value="upper" ${cfg.mode === 'upper' ? 'selected' : ''}>TODO EN MAYÚSCULAS (ARCHIVO_EJEMPLO)</option>
+                <option value="title" ${cfg.mode === 'title' ? 'selected' : ''}>Tipo Título (Archivo Ejemplo)</option>
+                <option value="sentence" ${cfg.mode === 'sentence' ? 'selected' : ''}>Tipo oración (Archivo ejemplo)</option>
+                <option value="camel" ${cfg.mode === 'camel' ? 'selected' : ''}>camelCase (archivoEjemplo)</option>
+                <option value="snake" ${cfg.mode === 'snake' ? 'selected' : ''}>snake_case (archivo_ejemplo)</option>
+                <option value="kebab" ${cfg.mode === 'kebab' ? 'selected' : ''}>kebab-case (archivo-ejemplo)</option>
+              </select>
+            </div>
+          `;
+
+        case 'clean':
+          return `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div class="${cfg.action === 'trim_start' || cfg.action === 'trim_end' ? '' : 'sm:col-span-2'}">
+                <label class="block text-[11px] text-slate-400 mb-1">Operación de limpieza</label>
+                <select onchange="updateRuleConfig('${rule.id}', 'action', this.value); renderRules();" class="${selectClass}">
+                  <option value="slugify" ${cfg.action === 'slugify' ? 'selected' : ''}>Normalizar para Web (Slugify sin acentos)</option>
+                  <option value="remove_accents" ${cfg.action === 'remove_accents' ? 'selected' : ''}>Quitar solo tildes y diacríticos</option>
+                  <option value="clean_spaces" ${cfg.action === 'clean_spaces' ? 'selected' : ''}>Limpiar espacios múltiples y bordes</option>
+                  <option value="trim_start" ${cfg.action === 'trim_start' ? 'selected' : ''}>Recortar N caracteres del inicio</option>
+                  <option value="trim_end" ${cfg.action === 'trim_end' ? 'selected' : ''}>Recortar N caracteres del final</option>
+                </select>
+              </div>
+              ${(cfg.action === 'trim_start' || cfg.action === 'trim_end') ? `
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1">Cantidad de caracteres</label>
+                  <input type="number" min="0" value="${cfg.count}" oninput="updateRuleConfig('${rule.id}', 'count', this.value)" class="${inputClass}" />
+                </div>
+              ` : ''}
+            </div>
+          `;
+
+        case 'date':
+          return `
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Origen de fecha</label>
+                <select onchange="updateRuleConfig('${rule.id}', 'source', this.value)" class="${selectClass}">
+                  <option value="today" ${cfg.source === 'today' ? 'selected' : ''}>Fecha actual (Hoy)</option>
+                  <option value="modified" ${cfg.source === 'modified' ? 'selected' : ''}>Última modificación del archivo</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Formato</label>
+                <select onchange="updateRuleConfig('${rule.id}', 'format', this.value)" class="${selectClass}">
+                  <option value="YYYY-MM-DD" ${cfg.format === 'YYYY-MM-DD' ? 'selected' : ''}>YYYY-MM-DD (2026-12-11)</option>
+                  <option value="DD-MM-YYYY" ${cfg.format === 'DD-MM-YYYY' ? 'selected' : ''}>DD-MM-YYYY (11-12-2026)</option>
+                  <option value="YYYYMMDD" ${cfg.format === 'YYYYMMDD' ? 'selected' : ''}>YYYYMMDD (20261211)</option>
+                  <option value="YYYY-MM-DD_HH-mm" ${cfg.format === 'YYYY-MM-DD_HH-mm' ? 'selected' : ''}>YYYY-MM-DD_HH-mm</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Posición</label>
+                <select onchange="updateRuleConfig('${rule.id}', 'position', this.value)" class="${selectClass}">
+                  <option value="prefix" ${cfg.position === 'prefix' ? 'selected' : ''}>Al inicio (Prefijo)</option>
+                  <option value="suffix" ${cfg.position === 'suffix' ? 'selected' : ''}>Al final (Sufijo)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Separador</label>
+                <input type="text" value="${escapeHtml(cfg.separator)}" oninput="updateRuleConfig('${rule.id}', 'separator', this.value)" class="${inputClass}" />
+              </div>
+            </div>
+          `;
+
+        case 'extension':
+          return `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div class="${cfg.mode === 'custom' ? '' : 'sm:col-span-2'}">
+                <label class="block text-[11px] text-slate-400 mb-1">Acción sobre extensión</label>
+                <select onchange="updateRuleConfig('${rule.id}', 'mode', this.value); renderRules();" class="${selectClass}">
+                  <option value="lower" ${cfg.mode === 'lower' ? 'selected' : ''}>Convertir a minúsculas (.jpg, .pdf)</option>
+                  <option value="upper" ${cfg.mode === 'upper' ? 'selected' : ''}>Convertir a MAYÚSCULAS (.JPG, .PDF)</option>
+                  <option value="custom" ${cfg.mode === 'custom' ? 'selected' : ''}>Reemplazar por nueva extensión</option>
+                </select>
+              </div>
+              ${cfg.mode === 'custom' ? `
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1">Nueva extensión</label>
+                  <input type="text" value="${escapeHtml(cfg.newExt)}" oninput="updateRuleConfig('${rule.id}', 'newExt', this.value)" placeholder="ej. webp o txt" class="${inputClass}" />
+                </div>
+              ` : ''}
+            </div>
+          `;
+      }
+    }
+
+    function renderPreview() {
+      const tbody = document.getElementById('previewTableBody');
+      const emptyFilesState = document.getElementById('emptyFilesTableState');
+      const fileStatsBar = document.getElementById('fileStatsBar');
+      const btnClearFiles = document.getElementById('btnClearFiles');
+      const btnDownloadZip = document.getElementById('btnDownloadZip');
+      const changedCountBadge = document.getElementById('changedCountBadge');
+      const duplicateBanner = document.getElementById('duplicateWarningBanner');
+
+      // Actualizar estadísticas generales
+      document.getElementById('statFileCount').textContent = filesList.length;
+      const totalBytes = filesList.reduce((acc, f) => acc + f.size, 0);
+      document.getElementById('statTotalSize').textContent = formatBytes(totalBytes);
+
+      if (filesList.length === 0) {
+        tbody.innerHTML = '';
+        emptyFilesState.classList.remove('hidden');
+        fileStatsBar.classList.add('hidden');
+        btnClearFiles.classList.add('hidden');
+        btnDownloadZip.disabled = true;
+        changedCountBadge.classList.add('hidden');
+        duplicateBanner.classList.add('hidden');
+        return;
+      }
+
+      emptyFilesState.classList.add('hidden');
+      fileStatsBar.classList.remove('hidden');
+      btnClearFiles.classList.remove('hidden');
+      btnDownloadZip.disabled = false;
+
+      const { items, duplicateCollisions } = computeRenamedFiles();
+      const modifiedCount = items.filter(i => i.originalName !== i.finalName).length;
+
+      changedCountBadge.classList.remove('hidden');
+      changedCountBadge.textContent = `${modifiedCount} de ${items.length} renombrados`;
+
+      if (duplicateCollisions > 0) {
+        duplicateBanner.classList.remove('hidden');
+        document.getElementById('duplicateCountText').textContent = duplicateCollisions;
+      } else {
+        duplicateBanner.classList.add('hidden');
+      }
+
+      tbody.innerHTML = items.map((item, idx) => {
+        const isChanged = item.originalName !== item.finalName;
+        const rowHighlight = item.isDuplicate
+          ? 'bg-rose-500/10 hover:bg-rose-500/15'
+          : 'hover:bg-slate-900/70';
+
+        const newNameStyle = item.isDuplicate
+          ? 'text-rose-400 font-semibold'
+          : isChanged
+            ? 'text-emerald-400 font-medium'
+            : 'text-slate-400';
+
+        return `
+          <tr draggable="true"
+              ondragstart="handleRowDragStart(event, ${idx})"
+              ondragover="handleRowDragOver(event)"
+              ondrop="handleRowDrop(event, ${idx})"
+              ondragend="handleRowDragEnd(event)"
+              class="${rowHighlight} transition-colors group">
+            <td class="py-2.5 px-3 text-center font-mono text-slate-500 cursor-grab active:cursor-grabbing select-none" title="Arrastra para reordenar">
+              <div class="flex items-center justify-center gap-1">
+                <i data-lucide="grip-vertical" class="w-3.5 h-3.5 text-slate-600 group-hover:text-slate-400"></i>
+                <span>${idx + 1}</span>
+              </div>
+            </td>
+            <td class="py-2.5 px-3 font-mono text-slate-300 max-w-[200px] sm:max-w-[260px] truncate" title="${escapeHtml(item.originalName)}">
+              ${escapeHtml(item.originalName)}
+            </td>
+            <td class="py-2.5 px-2 text-center">
+              <i data-lucide="arrow-right" class="w-3.5 h-3.5 mx-auto ${isChanged ? 'text-cyan-400' : 'text-slate-700'}"></i>
+            </td>
+            <td class="py-2.5 px-3 font-mono ${newNameStyle} max-w-[220px] sm:max-w-[300px] truncate" title="${escapeHtml(item.finalName)}">
+              <div class="flex items-center gap-1.5">
+                <span class="truncate">${escapeHtml(item.finalName)}</span>
+                ${item.isDuplicate ? '<span class="px-1.5 py-0.5 text-[10px] rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 shrink-0">Duplicado</span>' : ''}
+              </div>
+            </td>
+            <td class="py-2.5 px-3 text-right font-mono text-slate-500 hidden sm:table-cell">
+              ${formatBytes(item.size)}
+            </td>
+            <td class="py-2.5 px-3 text-center">
+              <div class="flex items-center justify-center gap-0.5">
+                <button onclick="moveFile(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-1 rounded hover:bg-slate-800 text-slate-400 disabled:opacity-25" title="Subir">
+                  <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+                </button>
+                <button onclick="moveFile(${idx}, 1)" ${idx === items.length - 1 ? 'disabled' : ''} class="p-1 rounded hover:bg-slate-800 text-slate-400 disabled:opacity-25" title="Bajar">
+                  <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+                </button>
+                <button onclick="removeFile('${item.id}')" class="p-1 rounded hover:bg-rose-500/20 text-slate-500 hover:text-rose-400" title="Quitar archivo">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // =========================================================================
+    // EMPAQUETADO Y DESCARGA DE ZIP CON JSZIP
+    // =========================================================================
+    async function generateAndDownloadZip() {
+      if (filesList.length === 0) return;
+
+      const { items, duplicateCollisions } = computeRenamedFiles();
+      if (duplicateCollisions > 0) {
+        showToast('Resuelve los nombres duplicados antes de generar el ZIP.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btnDownloadZip');
+      const btnText = document.getElementById('btnDownloadText');
+      const progressContainer = document.getElementById('zipProgressContainer');
+      const progressBar = document.getElementById('zipProgressBar');
+      const progressPercent = document.getElementById('zipProgressPercent');
+      const progressStatus = document.getElementById('zipProgressStatus');
+
+      try {
+        btn.disabled = true;
+        btnText.textContent = 'Generando ZIP...';
+        progressContainer.classList.remove('hidden');
+        progressBar.style.width = '5%';
+        progressPercent.textContent = '5%';
+        progressStatus.textContent = 'Añadiendo archivos al paquete...';
+
+        const zip = new JSZip();
+
+        // Añadir cada archivo con su nuevo nombre
+        items.forEach((item) => {
+          zip.file(item.finalName, item.file);
+        });
+
+        // Generar el blob del ZIP con seguimiento de progreso
+        const zipBlob = await zip.generateAsync(
+          { type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } },
+          (metadata) => {
+            const pct = Math.round(metadata.percent);
+            progressBar.style.width = `${pct}%`;
+            progressPercent.textContent = `${pct}%`;
+            if (metadata.currentFile) {
+              progressStatus.textContent = `Comprimiendo: ${metadata.currentFile}`;
+            }
+          }
+        );
+
+        // Nombre del archivo ZIP de salida
+        let rawZipName = document.getElementById('zipFileName').value.trim() || 'archivos_renombrados';
+        rawZipName = rawZipName.replace(/\.zip$/i, '').replace(/[\\/:*?"<>|]/g, '_');
+        const finalZipFilename = `${rawZipName}.zip`;
+
+        // Descargar mediante enlace temporal
+        const downloadUrl = URL.createObjectURL(zipBlob);
+        const link = document.createElement('a');
+        link.href = downloadUrl;
+        link.download = finalZipFilename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        setTimeout(() => URL.revokeObjectURL(downloadUrl), 5000);
+
+        progressStatus.textContent = '¡ZIP descargado con éxito!';
+        showToast(`"${finalZipFilename}" generado (${items.length} archivos).`, 'success');
+      } catch (error) {
+        console.error('Error generando ZIP:', error);
+        showToast('Ocurrió un error al comprimir los archivos.', 'error');
+        progressStatus.textContent = 'Error al generar el ZIP.';
+      } finally {
+        btn.disabled = false;
+        btnText.textContent = 'Descargar ZIP Renombrado';
+        setTimeout(() => {
+          progressContainer.classList.add('hidden');
+          progressBar.style.width = '0%';
+        }, 2500);
+      }
+    }
+  </script>
+</body>
+</html>
