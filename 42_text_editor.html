@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Editor de Texto Ligero</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, sans-serif; height: 100vh; display: flex; flex-direction: column; }
+  .toolbar { padding: 8px 12px; border-bottom: 1px solid #ccc; background: #f5f5f5; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  button { cursor: pointer; padding: 6px 12px; border: 1px solid #999; background: #fff; border-radius: 4px; font-size: 14px; }
+  button:hover { background: #eee; }
+  button.primary { background: #007acc; color: #fff; border-color: #005a9e; }
+  button.primary:hover { background: #005a9e; }
+  #status { margin-left: auto; font-size: 13px; color: #555; }
+  #editor { flex: 1; width: 100%; border: none; outline: none; resize: none; padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; line-height: 1.5; }
+  input[type="file"] { display: none; }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <input type="file" id="fileInput" accept=".txt,.md,.json,.html">
+  <button onclick="document.getElementById('fileInput').click()">Abrir</button>
+  <button class="primary" onclick="saveFile()">Guardar</button>
+  <button onclick="saveAsFile()">Guardar como...</button>
+  <button onclick="newFile()">Nuevo</button>
+  <div id="status">Nuevo documento</div>
+</div>
+
+<textarea id="editor" spellcheck="false" wrap="soft"></textarea>
+
+<script>
+  const editor = document.getElementById('editor');
+  const status = document.getElementById('status');
+  const fileInput = document.getElementById('fileInput');
+  let currentFile = null;
+
+  fileInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      editor.value = ev.target.result;
+      currentFile = file;
+      status.textContent = file.name;
+      document.title = file.name + ' - Editor';
+    };
+    reader.readAsText(file);
+  });
+
+  function newFile() {
+    editor.value = '';
+    currentFile = null;
+    status.textContent = 'Nuevo documento';
+    document.title = 'Editor de Texto Ligero';
+  }
+
+  function saveFile() {
+    if (!currentFile) {
+      return saveAsFile();
+    }
+    const blob = new Blob([editor.value], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = currentFile.name;
+    a.click();
+    URL.revokeObjectURL(url);
+    status.textContent = 'Guardado: ' + currentFile.name;
+  }
+
+  function saveAsFile() {
+    const name = prompt('Nombre del archivo:', currentFile ? currentFile.name : 'documento.txt');
+    if (!name) return;
+    const blob = new Blob([editor.value], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(url);
+    currentFile = new File([editor.value], name, { type: 'text/plain' });
+    status.textContent = 'Guardado como: ' + name;
+    document.title = name + ' - Editor';
+  }
+</script>
+
+</body>
+</html>

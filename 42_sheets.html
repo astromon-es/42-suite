@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hoja de Cálculo Web (Estilo Excel)</title>
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <style>
+    :root {
+      --bg-color: #f8f9fa;
+      --border-color: #e0e0e0;
+      --header-bg: #f1f3f4;
+      --primary-color: #107c41; /* Verde estilo Excel */
+      --active-cell-border: #107c41;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0; padding: 0;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-color);
+      display: flex; flex-direction: column;
+      height: 100vh; overflow: hidden;
+    }
+
+    /* Encabezado App */
+    .app-header {
+      background: #ffffff;
+      padding: 10px 20px 6px 20px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid #e0e0e0;
+      gap: 12px;
+    }
+
+    .doc-title-input {
+      font-size: 18px; font-weight: 500;
+      border: 1px solid transparent; padding: 4px 8px;
+      border-radius: 4px; outline: none; color: #202124;
+    }
+    .doc-title-input:hover, .doc-title-input:focus {
+      border-color: var(--border-color); background: #f8f9fa;
+    }
+
+    .btn {
+      background: transparent; border: none; border-radius: 4px;
+      padding: 6px 12px; cursor: pointer; color: #444; font-size: 13px;
+      display: inline-flex; align-items: center; gap: 6px; font-weight: 500;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { background-color: #f1f3f4; }
+    .btn-secondary {
+      background-color: #f1f3f4; color: #202124; border-radius: 6px;
+      border: 1px solid var(--border-color);
+    }
+    .btn-secondary:hover { background-color: #e8eaed; color: #111; }
+    .btn-excel { background-color: var(--primary-color); color: white; border-radius: 6px; }
+    .btn-excel:hover { background-color: #0b5c30; color: white; }
+
+    /* Toolbar principal */
+    .toolbar {
+      background: #ffffff;
+      border-bottom: 1px solid var(--border-color);
+      display: flex; gap: 4px; padding: 6px 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      z-index: 10; flex-wrap: wrap; align-items: center;
+    }
+
+    .tool-group {
+      display: flex; align-items: center; gap: 2px;
+      padding: 0 6px; border-right: 1px solid #e0e0e0;
+    }
+    .tool-group:last-child { border-right: none; }
+
+    input[type="color"] {
+      width: 28px; height: 28px; border-radius: 4px;
+      border: 1px solid var(--border-color); background: white;
+      padding: 2px; cursor: pointer;
+    }
+
+    /* Barra de Fórmulas */
+    .formula-bar {
+      display: flex; align-items: center;
+      background: #ffffff; border-bottom: 1px solid var(--border-color);
+      padding: 4px 12px; gap: 8px; font-size: 13px;
+    }
+    .cell-name {
+      width: 60px; font-weight: bold; text-align: center;
+      background: #f1f3f4; border: 1px solid var(--border-color);
+      padding: 4px; border-radius: 3px; color: #555;
+    }
+    .fx-icon { font-weight: bold; font-style: italic; color: #777; padding: 0 4px; }
+    .formula-input {
+      flex: 1; border: 1px solid var(--border-color);
+      padding: 4px 8px; border-radius: 3px; outline: none; font-size: 13px;
+    }
+    .formula-input:focus { border-color: var(--primary-color); }
+
+    /* Grid de la Hoja de Cálculo */
+    .grid-container {
+      flex: 1; overflow: auto; background: #ffffff; position: relative;
+    }
+
+    table.spreadsheet {
+      border-collapse: collapse; table-layout: fixed;
+      width: max-content; font-size: 13px; color: #333;
+    }
+
+    th, td {
+      border: 1px solid #d3d3d3; min-width: 90px; height: 26px;
+      padding: 0 6px; white-space: nowrap; overflow: hidden;
+      text-overflow: ellipsis; vertical-align: middle;
+    }
+
+    /* Headers A-Z y 1-30 */
+    th {
+      background: var(--header-bg); font-weight: 600; color: #555;
+      text-align: center; user-select: none; position: sticky; top: 0; z-index: 2;
+    }
+    th.row-header {
+      width: 45px; min-width: 45px; left: 0; z-index: 3; position: sticky;
+      background: var(--header-bg);
+    }
+    th.corner-header {
+      top: 0; left: 0; z-index: 4; position: sticky; width: 45px; min-width: 45px;
+    }
+
+    /* Celdas editables */
+    td.cell {
+      background: #ffffff; outline: none; cursor: cell;
+    }
+    td.cell:focus {
+      border: 2px solid var(--active-cell-border) !important;
+      z-index: 1;
+    }
+
+    /* Barra de Estado */
+    .statusbar {
+      background: #ffffff; border-top: 1px solid var(--border-color);
+      padding: 6px 20px; font-size: 12px; color: #666;
+      display: flex; justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-header">
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <i class="fa-solid fa-file-excel" style="font-size: 24px; color: #107c41;"></i>
+      <input type="text" id="docTitle" class="doc-title-input" value="Hoja de cálculo sin título">
+    </div>
+    <div style="display: flex; gap: 8px; align-items: center;">
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.ods" style="display: none;" onchange="handleFileOpen(event)">
+      <button class="btn btn-secondary" onclick="document.getElementById('fileInput').click()">
+        <i class="fa-solid fa-folder-open"></i> Abrir archivo
+      </button>
+      <button class="btn btn-excel" onclick="exportXLSX()">
+        <i class="fa-solid fa-download"></i> Descargar .xlsx
+      </button>
+      <button class="btn" onclick="exportCSV()">
+        <i class="fa-solid fa-file-csv"></i> Guardar .csv
+      </button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="tool-group">
+      <button class="btn" title="Negrita" onclick="formatCell('bold')"><i class="fa-solid fa-bold"></i></button>
+      <button class="btn" title="Cursiva" onclick="formatCell('italic')"><i class="fa-solid fa-italic"></i></button>
+      <button class="btn" title="Subrayado" onclick="formatCell('underline')"><i class="fa-solid fa-underline"></i></button>
+    </div>
+
+    <div class="tool-group">
+      <label style="display:flex; align-items:center; gap:2px; font-size:12px;" title="Color de fuente">
+        <i class="fa-solid fa-font"></i>
+        <input type="color" id="textColor" onchange="formatCell('color', this.value)" value="#000000">
+      </label>
+      <label style="display:flex; align-items:center; gap:2px; font-size:12px;" title="Color de relleno">
+        <i class="fa-solid fa-fill-drip"></i>
+        <input type="color" id="bgColor" onchange="formatCell('bgColor', this.value)" value="#ffffff">
+      </label>
+    </div>
+
+    <div class="tool-group">
+      <button class="btn" title="Izquierda" onclick="formatCell('align', 'left')"><i class="fa-solid fa-align-left"></i></button>
+      <button class="btn" title="Centro" onclick="formatCell('align', 'center')"><i class="fa-solid fa-align-center"></i></button>
+      <button class="btn" title="Derecha" onclick="formatCell('align', 'right')"><i class="fa-solid fa-align-right"></i></button>
+    </div>
+  </div>
+
+  <div class="formula-bar">
+    <div id="activeCellName" class="cell-name">A1</div>
+    <span class="fx-icon">fx</span>
+    <input type="text" id="formulaInput" class="formula-input" placeholder="Introduce valores o fórmulas (ej: =SUMA(D2:D4) o =B2*C2)">
+  </div>
+
+  <div class="grid-container">
+    <table class="spreadsheet" id="spreadsheet">
+      <thead>
+        <tr id="headerRow">
+          <th class="corner-header"></th>
+        </tr>
+      </thead>
+      <tbody id="gridBody">
+      </tbody>
+    </table>
+  </div>
+
+  <div class="statusbar">
+    <span id="selectionInfo">Celda seleccionada: A1</span>
+    <span id="statusText">Fórmulas soportadas: =A1+B1, =SUMA(A1:A5), =PROMEDIO(A1:A5)</span>
+  </div>
+
+  <script>
+    const COLS = 26; 
+    const ROWS = 30;
+
+    let activeCell = null;
+    const cellData = {}; // Almacena fórmulas y valores { 'D2': { formula: '=B2*C2', value: 90 } }
+
+    function getColName(index) {
+      let name = '';
+      while (index >= 0) {
+        name = String.fromCharCode((index % 26) + 65) + name;
+        index = Math.floor(index / 26) - 1;
+      }
+      return name;
+    }
+
+    function initSpreadsheet() {
+      const headerRow = document.getElementById('headerRow');
+      const gridBody = document.getElementById('gridBody');
+
+      for (let c = 0; c < COLS; c++) {
+        const th = document.createElement('th');
+        th.innerText = getColName(c);
+        headerRow.appendChild(th);
+      }
+
+      for (let r = 1; r <= ROWS; r++) {
+        const tr = document.createElement('tr');
+        const th = document.createElement('th');
+        th.className = 'row-header';
+        th.innerText = r;
+        tr.appendChild(th);
+
+        for (let c = 0; c < COLS; c++) {
+          const td = document.createElement('td');
+          const cellId = `getColName(c){r}`;
+          td.className = 'cell';
+          td.id = cellId;
+          td.contentEditable = "true";
+          
+          td.addEventListener('focus', () => selectCell(td));
+          td.addEventListener('input', () => onCellInput(td));
+          td.addEventListener('blur', () => evaluateAll());
+          
+          tr.appendChild(td);
+        }
+        gridBody.appendChild(tr);
+      }
+
+      // Tabla de ejemplo precargada
+      setCell('A1', 'Producto'); setCell('B1', 'Precio'); setCell('C1', 'Cantidad'); setCell('D1', 'Total');
+      setCell('A2', 'Teclado RGB'); setCell('B2', '45'); setCell('C2', '2'); setCell('D2', '=B2*C2');
+      setCell('A3', 'Ratón Gamer'); setCell('B3', '25'); setCell('C3', '3'); setCell('D3', '=B3*C3');
+      setCell('A4', 'Monitor 24"'); setCell('B4', '150'); setCell('C4', '1'); setCell('D4', '=B4*C4');
+      setCell('A5', 'TOTAL'); setCell('D5', '=SUMA(D2:D4)');
+
+      selectCell(document.getElementById('A1'));
+      evaluateAll();
+    }
+
+    function clearGrid() {
+      for (const key of Object.keys(cellData)) {
+        delete cellData[key];
+      }
+      for (let r = 1; r <= ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cellId = `getColName(c){r}`;
+          const el = document.getElementById(cellId);
+          if (el) {
+            el.innerText = '';
+            el.removeAttribute('style');
+          }
+        }
+      }
+    }
+
+    function handleFileOpen(event) {
+      const input = event.target;
+      const file = input.files && input.files[0];
+      if (!file) return;
+
+      const statusEl = document.getElementById('statusText');
+      const titleEl = document.getElementById('docTitle');
+      const baseName = file.name.replace(/\.[^/.]+$/, '');
+
+      if (typeof XLSX === 'undefined') {
+        alert('No se pudo cargar la librería XLSX. Revisa tu conexión a internet.');
+        input.value = '';
+        return;
+      }
+
+      statusEl.innerText = `Cargando "${file.name}"...`;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array', cellFormula: true });
+          const firstSheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[firstSheetName];
+
+          clearGrid();
+
+          if (worksheet && worksheet['!ref']) {
+            const range = XLSX.utils.decode_range(worksheet['!ref']);
+            const maxRow = Math.min(range.e.r + 1, ROWS);
+            const maxCol = Math.min(range.e.c, COLS - 1);
+
+            for (let r = 1; r <= maxRow; r++) {
+              for (let c = 0; c <= maxCol; c++) {
+                const cellId = `getColName(c){r}`;
+                const cellObj = worksheet[cellId];
+                if (!cellObj) continue;
+
+                if (cellObj.f) {
+                  // Normaliza funciones básicas SUM / AVERAGE a SUMA / PROMEDIO si vienen en inglés
+                  const normalizedFormula = '=' + cellObj.f
+                    .replace(/\bSUM\(/gi, 'SUMA(')
+                    .replace(/\bAVERAGE\(/gi, 'PROMEDIO(');
+                  setCell(cellId, normalizedFormula);
+                } else if (cellObj.v !== undefined && cellObj.v !== null) {
+                  setCell(cellId, String(cellObj.v));
+                }
+              }
+            }
+          }
+
+          titleEl.value = baseName || 'Hoja de cálculo sin título';
+          evaluateAll();
+
+          const currentId = activeCell ? activeCell.id : 'A1';
+          const currentEl = document.getElementById(currentId);
+          if (currentEl) selectCell(currentEl);
+
+          statusEl.innerText = `Abierto: file.name({firstSheetName})`;
+        } catch (err) {
+          console.error(err);
+          alert('No se pudo leer el archivo seleccionado.');
+          statusEl.innerText = 'Error al abrir archivo';
+        }
+      };
+
+      reader.readAsArrayBuffer(file);
+      input.value = '';
+    }
+
+    function setCell(id, text) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const str = String(text);
+      if (str.startsWith('=')) {
+        cellData[id] = { formula: str, value: '' };
+      } else {
+        cellData[id] = { formula: '', value: str };
+        el.innerText = str;
+      }
+    }
+
+    function selectCell(td) {
+      activeCell = td;
+      const cellId = td.id;
+      document.getElementById('activeCellName').innerText = cellId;
+      document.getElementById('selectionInfo').innerText = `Celda seleccionada: ${cellId}`;
+
+      const data = cellData[cellId] || { formula: '', value: td.innerText };
+      document.getElementById('formulaInput').value = data.formula || data.value || '';
+    }
+
+    document.getElementById('formulaInput').addEventListener('input', (e) => {
+      if (!activeCell) return;
+      const val = e.target.value;
+      const cellId = activeCell.id;
+
+      if (val.startsWith('=')) {
+        cellData[cellId] = { formula: val, value: '' };
+      } else {
+        cellData[cellId] = { formula: '', value: val };
+        activeCell.innerText = val;
+      }
+      evaluateAll();
+    });
+
+    function onCellInput(td) {
+      const cellId = td.id;
+      const val = td.innerText;
+      cellData[cellId] = { formula: '', value: val };
+      document.getElementById('formulaInput').value = val;
+    }
+
+    function evaluateAll() {
+      for (const [id, data] of Object.entries(cellData)) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+
+        if (data.formula) {
+          try {
+            const calculated = parseFormula(data.formula);
+            data.value = calculated;
+            el.innerText = calculated;
+          } catch (err) {
+            el.innerText = '#¡ERROR!';
+          }
+        } else {
+          el.innerText = data.value;
+        }
+      }
+    }
+
+    function parseFormula(formula) {
+      let expr = formula.substring(1).toUpperCase();
+
+      expr = expr.replace(/SUMA([A-Z]+[0-9]+):([A-Z]+[0-9]+)/g, (match, start, end) => {
+        return getRangeValues(start, end).reduce((a, b) => a + b, 0);
+      });
+
+      expr = expr.replace(/PROMEDIO([A-Z]+[0-9]+):([A-Z]+[0-9]+)/g, (match, start, end) => {
+        const vals = getRangeValues(start, end);
+        return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
+      });
+
+      expr = expr.replace(/([A-Z]+[0-9]+)/g, (ref) => {
+        const val = cellData[ref] ? cellData[ref].value : 0;
+        const num = parseFloat(val);
+        return isNaN(num) ? 0 : num;
+      });
+
+      return eval(expr);
+    }
+
+    function getRangeValues(startRef, endRef) {
+      const startCol = startRef.match(/[A-Z]+/)[0];
+      const startRow = parseInt(startRef.match(/[0-9]+/)[0]);
+      const endCol = endRef.match(/[A-Z]+/)[0];
+      const endRow = parseInt(endRef.match(/[0-9]+/)[0]);
+
+      const startColIdx = colNameToIdx(startCol);
+      const endColIdx = colNameToIdx(endCol);
+
+      const values = [];
+      for (let r = startRow; r <= endRow; r++) {
+        for (let c = startColIdx; c <= endColIdx; c++) {
+          const id = `getColName(c){r}`;
+          const val = parseFloat(cellData[id] ? cellData[id].value : 0);
+          values.push(isNaN(val) ? 0 : val);
+        }
+      }
+      return values;
+    }
+
+    function colNameToIdx(name) {
+      let idx = 0;
+      for (let i = 0; i < name.length; i++) {
+        idx = idx * 26 + name.charCodeAt(i) - 64;
+      }
+      return idx - 1;
+    }
+
+    function formatCell(type, value = null) {
+      if (!activeCell) return;
+      if (type === 'bold') activeCell.style.fontWeight = activeCell.style.fontWeight === 'bold' ? 'normal' : 'bold';
+      if (type === 'italic') activeCell.style.fontStyle = activeCell.style.fontStyle === 'italic' ? 'normal' : 'italic';
+      if (type === 'underline') activeCell.style.textDecoration = activeCell.style.textDecoration === 'underline' ? 'none' : 'underline';
+      if (type === 'color') activeCell.style.color = value;
+      if (type === 'bgColor') activeCell.style.backgroundColor = value;
+      if (type === 'align') activeCell.style.textAlign = value;
+    }
+
+    function exportXLSX() {
+      const title = document.getElementById('docTitle').value || 'HojaCalculo';
+      const table = document.getElementById('spreadsheet');
+      const wb = XLSX.utils.table_to_book(table, { sheet: "Hoja 1" });
+      XLSX.writeFile(wb, `${title}.xlsx`);
+    }
+
+    function exportCSV() {
+      const title = document.getElementById('docTitle').value || 'HojaCalculo';
+      const table = document.getElementById('spreadsheet');
+      const wb = XLSX.utils.table_to_book(table, { sheet: "Hoja 1" });
+      XLSX.writeFile(wb, `${title}.csv`, { bookType: 'csv' });
+    }
+
+    window.onload = initSpreadsheet;
+  </script>
+</body>
+</html>
+
+

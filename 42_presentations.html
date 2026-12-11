@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Presentaciones Web (Estilo PowerPoint)</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    :root {
+      --bg-app: #f3f4f6;
+      --surface: #ffffff;
+      --border: #d1d5db;
+      --accent: #d9480f; /* Naranja estilo PowerPoint */
+      --accent-hover: #b83705;
+      --text: #1f2937;
+      --muted: #6b7280;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Encabezado */
+    .app-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand i {
+      font-size: 22px;
+      color: var(--accent);
+    }
+
+    .title-input {
+      font-size: 17px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      padding: 4px 8px;
+      color: var(--text);
+      outline: none;
+      width: 260px;
+    }
+
+    .title-input:hover, .title-input:focus {
+      border-color: var(--border);
+      background: #f9fafb;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #f3f4f6;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    /* Barra de herramientas */
+    .toolbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tool-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding-right: 10px;
+      border-right: 1px solid #e5e7eb;
+    }
+
+    .tool-group:last-child {
+      border-right: none;
+    }
+
+    .toolbar label {
+      font-size: 12px;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    select, input[type="color"] {
+      height: 30px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background: var(--surface);
+      font-size: 13px;
+      padding: 0 6px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    input[type="color"] {
+      width: 32px;
+      padding: 2px;
+    }
+
+    /* Cuerpo principal: miniaturas + lienzo */
+    .workspace {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    .sidebar {
+      width: 220px;
+      background: #e9ecef;
+      border-right: 1px solid var(--border);
+      padding: 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .thumb-card {
+      background: var(--surface);
+      border: 2px solid transparent;
+      border-radius: 6px;
+      padding: 6px;
+      cursor: pointer;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    .thumb-card:hover {
+      transform: translateY(-1px);
+    }
+
+    .thumb-card.active {
+      border-color: var(--accent);
+    }
+
+    .thumb-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .thumb-preview {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border: 1px solid #e5e7eb;
+      border-radius: 3px;
+      overflow: hidden;
+      position: relative;
+      background: #ffffff;
+      pointer-events: none;
+    }
+
+    .thumb-scaled {
+      width: 960px;
+      height: 540px;
+      transform-origin: top left;
+      position: relative;
+    }
+
+    /* Área del lienzo */
+    .canvas-area {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow: auto;
+    }
+
+    .slide-stage {
+      width: 960px;
+      height: 540px;
+      max-width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #ffffff;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+      border: 1px solid #cbd5e1;
+      position: relative;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    /* Elementos dentro de la diapositiva */
+    .slide-element {
+      position: absolute;
+      border: 1px dashed transparent;
+      border-radius: 4px;
+      cursor: move;
+      user-select: none;
+    }
+
+    .slide-element:hover, .slide-element.selected {
+      border-color: var(--accent);
+    }
+
+    .text-box {
+      min-width: 140px;
+      min-height: 44px;
+      padding: 8px 12px;
+      outline: none;
+      cursor: text;
+      user-select: text;
+      line-height: 1.35;
+      word-break: break-word;
+    }
+
+    .image-box {
+      width: 280px;
+      height: 180px;
+      overflow: hidden;
+    }
+
+    .image-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      pointer-events: none;
+    }
+
+    .resize-handle {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      right: -6px;
+      bottom: -6px;
+      background: var(--accent);
+      border: 2px solid #ffffff;
+      border-radius: 50%;
+      cursor: nwse-resize;
+      display: none;
+    }
+
+    .slide-element.selected .resize-handle {
+      display: block;
+    }
+
+    /* Barra de estado */
+    .statusbar {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 6px 16px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Modo presentación a pantalla completa */
+    .present-overlay {
+      position: fixed;
+      inset: 0;
+      background: #0f172a;
+      z-index: 9999;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .present-overlay.active {
+      display: flex;
+    }
+
+    .present-stage {
+      width: min(96vw, 170.66vh);
+      aspect-ratio: 16 / 9;
+      position: relative;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .present-scaled {
+      width: 960px;
+      height: 540px;
+      transform-origin: top left;
+      position: relative;
+    }
+
+    .present-controls {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.85);
+      color: #ffffff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .present-controls button {
+      background: transparent;
+      border: none;
+      color: #ffffff;
+      cursor: pointer;
+      font-size: 14px;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+
+    .present-controls button:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+  </style>
+</head>
+<body>
+
+  <header class="app-header">
+    <div class="brand">
+      <i class="fa-solid fa-file-powerpoint"></i>
+      <input type="text" id="deckTitle" class="title-input" value="Presentación sin título">
+    </div>
+    <div class="header-actions">
+      <button class="btn" onclick="addSlide()"><i class="fa-solid fa-plus"></i> Nueva diapositiva</button>
+      <button class="btn" id="dupSlideBtn" onclick="duplicateSlide()"><i class="fa-regular fa-copy"></i> Duplicar</button>
+      <button class="btn" id="delSlideBtn" onclick="deleteSlide()"><i class="fa-regular fa-trash-can"></i> Eliminar</button>
+      <button class="btn btn-primary" onclick="startPresentation()"><i class="fa-solid fa-play"></i> Presentar</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="tool-group">
+      <button class="btn" onclick="addTextBox()" title="Añadir cuadro de texto"><i class="fa-solid fa-font"></i> Texto</button>
+      <button class="btn" onclick="document.getElementById('imgFileInput').click()" title="Subir imagen desde el equipo"><i class="fa-regular fa-image"></i> Imagen</button>
+      <button class="btn" onclick="addImageByUrl()" title="Insertar imagen por URL"><i class="fa-solid fa-link"></i> URL</button>
+      <button class="btn" id="delElBtn" onclick="deleteSelectedElement()" disabled title="Eliminar elemento seleccionado"><i class="fa-solid fa-xmark"></i> Borrar elem.</button>
+      <input type="file" id="imgFileInput" accept="image/*" style="display:none" onchange="handleImageUpload(event)">
+    </div>
+
+    <div class="tool-group">
+      <select id="fontSizeSelect" onchange="updateSelectedTextStyle('fontSize', this.value)" title="Tamaño de texto">
+        <option value="18px">Pequeño (18px)</option>
+        <option value="24px">Normal (24px)</option>
+        <option value="32px" selected>Subtítulo (32px)</option>
+        <option value="44px">Título (44px)</option>
+        <option value="56px">Portada (56px)</option>
+      </select>
+      <label title="Color de texto">
+        <i class="fa-solid fa-a"></i>
+        <input type="color" id="textColorInput" value="#1f2937" onchange="updateSelectedTextStyle('color', this.value)">
+      </label>
+      <button class="btn" onclick="toggleSelectedBold()" title="Negrita"><i class="fa-solid fa-bold"></i></button>
+    </div>
+
+    <div class="tool-group">
+      <label title="Color de fondo de la diapositiva">
+        Fondo
+        <input type="color" id="slideBgInput" value="#ffffff" onchange="updateSlideBg(this.value)">
+      </label>
+      <button class="btn" onclick="applyTheme('#ffffff', '#1f2937')">Blanco</button>
+      <button class="btn" onclick="applyTheme('#1e293b', '#f8fafc')">Oscuro</button>
+      <button class="btn" onclick="applyTheme('#fef3c7', '#451a03')">Cálido</button>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <aside class="sidebar" id="thumbnailsSidebar"></aside>
+
+    <main class="canvas-area" onclick="clearElementSelection(event)">
+      <div class="slide-stage" id="slideStage"></div>
+    </main>
+  </div>
+
+  <footer class="statusbar">
+    <span id="slideCounter">Diapositiva 1 de 1</span>
+    <span>Arrastra elementos para moverlos · Arrastra la esquina inferior derecha para redimensionar</span>
+  </footer>
+
+  <!-- Modo presentación -->
+  <div class="present-overlay" id="presentOverlay">
+    <div class="present-stage" id="presentStageContainer">
+      <div class="present-scaled" id="presentStage"></div>
+    </div>
+    <div class="present-controls">
+      <button onclick="prevPresentSlide()" title="Anterior (Flecha izquierda)"><i class="fa-solid fa-chevron-left"></i></button>
+      <span id="presentCounter">1 / 1</span>
+      <button onclick="nextPresentSlide()" title="Siguiente (Flecha derecha / Espacio)"><i class="fa-solid fa-chevron-right"></i></button>
+      <button onclick="exitPresentation()" title="Salir (Esc)"><i class="fa-solid fa-xmark"></i> Salir</button>
+    </div>
+  </div>
+
+  <script>
+    const STAGE_WIDTH = 960;
+    const STAGE_HEIGHT = 540;
+
+    let slides = [
+      {
+        bg: '#ffffff',
+        elements: [
+          {
+            id: 'el-1',
+            type: 'text',
+            x: 80,
+            y: 120,
+            w: 800,
+            h: 90,
+            html: '<h1 style="margin:0;font-size:48px;text-align:center;">Título de la presentación</h1>',
+            color: '#1f2937',
+            fontSize: '48px',
+            bold: true
+          },
+          {
+            id: 'el-2',
+            type: 'text',
+            x: 160,
+            y: 240,
+            w: 640,
+            h: 80,
+            html: '<p style="margin:0;font-size:24px;text-align:center;">Haz clic en cualquier texto para editarlo o usa la barra superior para añadir nuevas diapositivas e imágenes.</p>',
+            color: '#4b5563',
+            fontSize: '24px',
+            bold: false
+          }
+        ]
+      }
+    ];
+
+    let currentSlideIndex = 0;
+    let selectedElementId = null;
+    let presentIndex = 0;
+
+    function createId() {
+      return 'el-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+    }
+
+    function addSlide() {
+      slides.splice(currentSlideIndex + 1, 0, {
+        bg: '#ffffff',
+        elements: [
+          {
+            id: createId(),
+            type: 'text',
+            x: 80,
+            y: 70,
+            w: 800,
+            h: 70,
+            html: 'Nueva diapositiva',
+            color: '#1f2937',
+            fontSize: '36px',
+            bold: true
+          },
+          {
+            id: createId(),
+            type: 'text',
+            x: 80,
+            y: 170,
+            w: 800,
+            h: 180,
+            html: 'Escribe aquí tus puntos clave...',
+            color: '#374151',
+            fontSize: '24px',
+            bold: false
+          }
+        ]
+      });
+      currentSlideIndex++;
+      selectedElementId = null;
+      renderAll();
+    }
+
+    function duplicateSlide() {
+      const copy = JSON.parse(JSON.stringify(slides[currentSlideIndex]));
+      copy.elements.forEach(el => el.id = createId());
+      slides.splice(currentSlideIndex + 1, 0, copy);
+      currentSlideIndex++;
+      selectedElementId = null;
+      renderAll();
+    }
+
+    function deleteSlide() {
+      if (slides.length <= 1) return;
+      slides.splice(currentSlideIndex, 1);
+      if (currentSlideIndex >= slides.length) {
+        currentSlideIndex = slides.length - 1;
+      }
+      selectedElementId = null;
+      renderAll();
+    }
+
+    function selectSlide(index) {
+      currentSlideIndex = index;
+      selectedElementId = null;
+      renderAll();
+    }
+
+    function updateSlideBg(color) {
+      slides[currentSlideIndex].bg = color;
+      renderStage();
+      renderThumbnails();
+    }
+
+    function applyTheme(bgColor, textColor) {
+      const slide = slides[currentSlideIndex];
+      slide.bg = bgColor;
+      document.getElementById('slideBgInput').value = bgColor;
+      slide.elements.forEach(el => {
+        if (el.type === 'text') el.color = textColor;
+      });
+      renderAll();
+    }
+
+    function addTextBox() {
+      slides[currentSlideIndex].elements.push({
+        id: createId(),
+        type: 'text',
+        x: 120,
+        y: 140,
+        w: 360,
+        h: 90,
+        html: 'Nuevo cuadro de texto',
+        color: '#1f2937',
+        fontSize: '24px',
+        bold: false
+      });
+      renderAll();
+    }
+
+    function handleImageUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        addImageElement(e.target.result);
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function addImageByUrl() {
+      const url = prompt('Introduce la URL de la imagen:');
+      if (!url || !url.trim()) return;
+      addImageElement(url.trim());
+    }
+
+    function addImageElement(src) {
+      const newId = createId();
+      slides[currentSlideIndex].elements.push({
+        id: newId,
+        type: 'image',
+        x: 280,
+        y: 130,
+        w: 360,
+        h: 240,
+        src
+      });
+      selectedElementId = newId;
+      renderAll();
+    }
+
+    function deleteSelectedElement() {
+      if (!selectedElementId) return;
+      const slide = slides[currentSlideIndex];
+      slide.elements = slide.elements.filter(el => el.id !== selectedElementId);
+      selectedElementId = null;
+      renderAll();
+    }
+
+    function clearElementSelection(event) {
+      if (event.target.id === 'slideStage' || event.target.classList.contains('canvas-area')) {
+        selectedElementId = null;
+        updateToolbarState();
+        renderStage();
+      }
+    }
+
+    function getSelectedElement() {
+      if (!selectedElementId) return null;
+      return slides[currentSlideIndex].elements.find(el => el.id === selectedElementId) || null;
+    }
+
+    function updateSelectedTextStyle(prop, value) {
+      const el = getSelectedElement();
+      if (!el || el.type !== 'text') return;
+      el[prop] = value;
+      renderStage();
+      renderThumbnails();
+    }
+
+    function toggleSelectedBold() {
+      const el = getSelectedElement();
+      if (!el || el.type !== 'text') return;
+      el.bold = !el.bold;
+      renderStage();
+      renderThumbnails();
+    }
+
+    function updateToolbarState() {
+      const el = getSelectedElement();
+      document.getElementById('delElBtn').disabled = !el;
+      document.getElementById('delSlideBtn').disabled = slides.length <= 1;
+      document.getElementById('slideBgInput').value = slides[currentSlideIndex].bg || '#ffffff';
+
+      if (el && el.type === 'text') {
+        document.getElementById('fontSizeSelect').value = el.fontSize || '24px';
+        document.getElementById('textColorInput').value = el.color || '#1f2937';
+      }
+    }
+
+    function buildSlideDOM(slide, interactive = false) {
+      const container = document.createElement('div');
+      container.style.width = STAGE_WIDTH + 'px';
+      container.style.height = STAGE_HEIGHT + 'px';
+      container.style.backgroundColor = slide.bg || '#ffffff';
+      container.style.position = 'relative';
+
+      slide.elements.forEach(item => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'slide-element ' + (item.type === 'text' ? 'text-box' : 'image-box');
+        if (interactive && item.id === selectedElementId) {
+          wrapper.classList.add('selected');
+        }
+        wrapper.style.left = item.x + 'px';
+        wrapper.style.top = item.y + 'px';
+        wrapper.style.width = item.w + 'px';
+        wrapper.style.minHeight = item.type === 'text' ? item.h + 'px' : 'auto';
+        if (item.type === 'image') {
+          wrapper.style.height = item.h + 'px';
+        }
+
+        if (item.type === 'text') {
+          wrapper.style.color = item.color || '#1f2937';
+          wrapper.style.fontSize = item.fontSize || '24px';
+          wrapper.style.fontWeight = item.bold ? '700' : '400';
+          wrapper.innerHTML = item.html;
+          wrapper.contentEditable = interactive ? 'true' : 'false';
+
+          if (interactive) {
+            wrapper.addEventListener('input', () => {
+              item.html = wrapper.innerHTML;
+              renderThumbnails();
+            });
+          }
+        } else if (item.type === 'image') {
+          const img = document.createElement('img');
+          img.src = item.src;
+          img.alt = 'Imagen de diapositiva';
+          wrapper.appendChild(img);
+        }
+
+        if (interactive) {
+          wrapper.addEventListener('mousedown', (e) => {
+            if (e.target.classList.contains('resize-handle')) return;
+            selectedElementId = item.id;
+            updateToolbarState();
+            document.querySelectorAll('#slideStage .slide-element').forEach(node => {
+              node.classList.toggle('selected', node === wrapper);
+            });
+
+            // Permitir arrastrar cuando no se está escribiendo texto directamente
+            if (item.type === 'image' || !e.shiftKey && e.target === wrapper) {
+              const startX = e.clientX;
+              const startY = e.clientY;
+              const origX = item.x;
+              const origY = item.y;
+
+              function onMouseMove(moveEvent) {
+                const dx = moveEvent.clientX - startX;
+                const dy = moveEvent.clientY - startY;
+                if (Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
+                item.x = Math.max(0, Math.min(STAGE_WIDTH - 60, origX + dx));
+                item.y = Math.max(0, Math.min(STAGE_HEIGHT - 40, origY + dy));
+                wrapper.style.left = item.x + 'px';
+                wrapper.style.top = item.y + 'px';
+              }
+
+              function onMouseUp() {
+                window.removeEventListener('mousemove', onMouseMove);
+                window.removeEventListener('mouseup', onMouseUp);
+                renderThumbnails();
+              }
+
+              window.addEventListener('mousemove', onMouseMove);
+              window.addEventListener('mouseup', onMouseUp);
+            }
+          });
+
+          const handle = document.createElement('div');
+          handle.className = 'resize-handle';
+          handle.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            const startX = e.clientX;
+            const startY = e.clientY;
+            const origW = item.w;
+            const origH = item.h;
+
+            function onResizeMove(moveEvent) {
+              item.w = Math.max(80, origW + (moveEvent.clientX - startX));
+              item.h = Math.max(40, origH + (moveEvent.clientY - startY));
+              wrapper.style.width = item.w + 'px';
+              if (item.type === 'image') {
+                wrapper.style.height = item.h + 'px';
+              } else {
+                wrapper.style.minHeight = item.h + 'px';
+              }
+            }
+
+            function onResizeUp() {
+              window.removeEventListener('mousemove', onResizeMove);
+              window.removeEventListener('mouseup', onResizeUp);
+              renderThumbnails();
+            }
+
+            window.addEventListener('mousemove', onResizeMove);
+            window.addEventListener('mouseup', onResizeUp);
+          });
+
+          wrapper.appendChild(handle);
+        }
+
+        container.appendChild(wrapper);
+      });
+
+      return container;
+    }
+
+    function renderStage() {
+      const stage = document.getElementById('slideStage');
+      stage.innerHTML = '';
+      stage.appendChild(buildSlideDOM(slides[currentSlideIndex], true));
+      document.getElementById('slideCounter').innerText = `Diapositiva ${currentSlideIndex + 1} de ${slides.length}`;
+      updateToolbarState();
+    }
+
+    function renderThumbnails() {
+      const sidebar = document.getElementById('thumbnailsSidebar');
+      sidebar.innerHTML = '';
+
+      slides.forEach((slide, idx) => {
+        const card = document.createElement('div');
+        card.className = 'thumb-card' + (idx === currentSlideIndex ? ' active' : '');
+        card.onclick = () => selectSlide(idx);
+
+        const header = document.createElement('div');
+        header.className = 'thumb-header';
+        header.innerHTML = `<span>${idx + 1}</span><span>16:9</span>`;
+
+        const preview = document.createElement('div');
+        preview.className = 'thumb-preview';
+
+        const scaled = document.createElement('div');
+        scaled.className = 'thumb-scaled';
+        const scale = (220 - 26) / STAGE_WIDTH;
+        scaled.style.transform = `scale(${scale})`;
+        scaled.appendChild(buildSlideDOM(slide, false));
+
+        preview.appendChild(scaled);
+        card.appendChild(header);
+        card.appendChild(preview);
+        sidebar.appendChild(card);
+      });
+    }
+
+    function renderAll() {
+      renderThumbnails();
+      renderStage();
+    }
+
+    /* Modo presentación */
+    function startPresentation() {
+      presentIndex = currentSlideIndex;
+      const overlay = document.getElementById('presentOverlay');
+      overlay.classList.add('active');
+      if (overlay.requestFullscreen) {
+        overlay.requestFullscreen().catch(() => {});
+      }
+      renderPresentSlide();
+    }
+
+    function exitPresentation() {
+      const overlay = document.getElementById('presentOverlay');
+      overlay.classList.remove('active');
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    function renderPresentSlide() {
+      const presentStage = document.getElementById('presentStage');
+      const container = document.getElementById('presentStageContainer');
+      presentStage.innerHTML = '';
+      presentStage.appendChild(buildSlideDOM(slides[presentIndex], false));
+
+      const rect = container.getBoundingClientRect();
+      const scale = Math.min(rect.width / STAGE_WIDTH, rect.height / STAGE_HEIGHT) || 1;
+      presentStage.style.transform = `scale(${scale})`;
+
+      document.getElementById('presentCounter').innerText = `${presentIndex + 1} / ${slides.length}`;
+    }
+
+    function nextPresentSlide() {
+      if (presentIndex < slides.length - 1) {
+        presentIndex++;
+        renderPresentSlide();
+      } else {
+        exitPresentation();
+      }
+    }
+
+    function prevPresentSlide() {
+      if (presentIndex > 0) {
+        presentIndex--;
+        renderPresentSlide();
+      }
+    }
+
+    document.getElementById('presentStageContainer').addEventListener('click', nextPresentSlide);
+    window.addEventListener('resize', () => {
+      if (document.getElementById('presentOverlay').classList.contains('active')) {
+        renderPresentSlide();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      const isPresenting = document.getElementById('presentOverlay').classList.contains('active');
+      if (isPresenting) {
+        if (e.key === 'ArrowRight' || e.key === ' ') {
+          e.preventDefault();
+          nextPresentSlide();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          prevPresentSlide();
+        } else if (e.key === 'Escape') {
+          exitPresentation();
+        }
+      }
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
+
